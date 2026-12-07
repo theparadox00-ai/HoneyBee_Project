@@ -6,6 +6,20 @@
 
 Sentinel Node is a battery-powered field logger built on the ESP32-S3 and written in native ESP-IDF. It wakes on a timer, samples a set of complementary sensors (air temperature and relative humidity, load or mass, ambient acoustics and its own battery state), stamps every record against a battery-backed real-time clock, and writes it to a local SD card. On a configurable schedule it joins WiFi and pushes the queued data to Google Drive, with optional email delivery and status alerts. Between cycles the microcontroller is in deep sleep and the sensor power rail is physically switched off. The node also sleeps from sunset to sunrise. The design favours data integrity over availability. Every record is written locally before any transmission is attempted, nothing is deleted until its delivery is confirmed, and faults that would produce misleading data (a lost clock, a missing card) lead to a timed retry instead of silent bad logging. In a field trial of the original firmware, one 2000 mAh cell powered a full day of operation at an aggressive duty cycle: a weight sample every minute, climate every fifteen minutes, a ten-second audio clip every thirty seconds and an upload every three hours.
 
+## Applications
+
+Sentinel Node suits any place where you need a small, cheap logger to run alone for a long time with no mains power and only occasional WiFi. Some examples:
+
+- **Agriculture and greenhouses:** crop microclimate (temperature and humidity), the weight of growing media or harvest bins, and the sound of pumps and fans.
+- **Stored goods and silos:** grain or feed weight over time, plus storage temperature and humidity to catch spoilage early.
+- **Wildlife and ecology:** acoustic surveys of birds, insects and frogs, with weather data stamped on each clip.
+- **Structural and industrial monitoring:** a load or strain trend on a beam, tank or shelf, alongside machine noise and ambient conditions.
+- **Water and fuel tanks:** fill level from weight, with temperature.
+- **Cold chain and warehouses:** temperature and humidity logs with a battery-health report.
+- **Education and research:** a complete, readable reference for low-power ESP-IDF design (deep sleep, power gating, SD logging, cloud upload) that students can extend with new sensors.
+
+Each sensor is optional: a node runs with whatever subset is fitted, and adding a new one means adding a task in `app_main.c`.
+
 ## Sensing
 
 | Quantity | Device | Interface |
@@ -115,3 +129,7 @@ The sunrise and sunset table in `main/scheduler.c` is set for the original deplo
 | `main/drive.c`, `tools/drive_upload.gs` | Google Drive upload |
 | `main/mailer.c` | Minimal SMTP client with attachments |
 | `main/report.c` | Upload policy and status alerts |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
