@@ -1,0 +1,15 @@
+# Build output
+build/
+managed_components/
+dependencies.lock
+
+# Local configuration. sdkconfig holds your WiFi, SMTP and Drive secrets
+# once you run menuconfig, so it must never be committed.
+sdkconfig
+sdkconfig.old
+secrets.defaults
+
+# Editors
+.vscode/
+.idea/
+*.swp
