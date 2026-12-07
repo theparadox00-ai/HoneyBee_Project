@@ -1,57 +1,71 @@
-#include "loadcell.h"
 #include "hx711.h"
-#include "storage.h"
-#include "esp_log.h"
+#include "driver/gpio.h"
+#include "esp_rom_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
-static const char *TAG = "loadcell";
-#define CAL_FACTOR (CONFIG_SN_LC_CALIBRATION_X1000 / 1000.0f)
+#define DOUT CONFIG_SN_PIN_HX711_DOUT
+#define SCK  CONFIG_SN_PIN_HX711_SCK
 
-bool loadcell_load_offset(int32_t *offset)
+static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
+
+void hx711_begin(void)
 {
-    long v;
-    if (!storage_read_long(SN_OFFSET_FILE, &v)) return false;
-    *offset = (int32_t)v;
-    ESP_LOGI(TAG, "offset loaded from SD: %ld", v);
+    gpio_reset_pin(DOUT);
+    gpio_set_direction(DOUT, GPIO_MODE_INPUT);
+    gpio_set_pull_mode(DOUT, GPIO_PULLUP_ONLY);
+    gpio_reset_pin(SCK);
+    gpio_set_direction(SCK, GPIO_MODE_OUTPUT);
+    gpio_set_level(SCK, 0);                 /* low = powered up */
+}
+
+bool hx711_wait_ready(int timeout_ms)
+{
+    for (int t = 0; t <= timeout_ms; t += 5) {
+        if (gpio_get_level(DOUT) == 0) return true;
+        vTaskDelay(pdMS_TO_TICKS(5));
+    }
+    return false;
+}
+
+static bool read_once(int32_t *out)
+{
+    if (!hx711_wait_ready(1000)) return false;
+    uint32_t v = 0;
+    /* SCK high must stay under 60 us or the chip powers down: no interrupts. */
+    portENTER_CRITICAL(&s_mux);
+    for (int i = 0; i < 24; i++) {
+        gpio_set_level(SCK, 1);
+        esp_rom_delay_us(1);
+        v = (v << 1) | (uint32_t)gpio_get_level(DOUT);
+        gpio_set_level(SCK, 0);
+        esp_rom_delay_us(1);
+    }
+    gpio_set_level(SCK, 1);                 /* 25th pulse: channel A, gain 128 next */
+    esp_rom_delay_us(1);
+    gpio_set_level(SCK, 0);
+    portEXIT_CRITICAL(&s_mux);
+    if (v & 0x800000) v |= 0xFF000000;      /* sign-extend 24 -> 32 bit */
+    *out = (int32_t)v;
     return true;
 }
 
-bool loadcell_measure(int32_t *offset, bool *offset_ready, float *grams)
+bool hx711_read_average(int times, int32_t *avg)
 {
-    hx711_begin();
-
-    if (!*offset_ready) {
-        if (loadcell_load_offset(offset)) {
-            *offset_ready = true;
-        } else {
-            ESP_LOGW(TAG, "no tare offset stored: remove all weight, taring in 10 s");
-            vTaskDelay(pdMS_TO_TICKS(10000));
-            int32_t raw;
-            if (!hx711_read_average(10, &raw)) {
-                ESP_LOGE(TAG, "HX711 not responding, tare failed");
-                hx711_power_down();
-                return false;
-            }
-            *offset = raw;
-            *offset_ready = true;
-            storage_write_long(SN_OFFSET_FILE, raw);
-            ESP_LOGI(TAG, "tare offset %ld saved to SD", (long)raw);
-        }
-    } else {
-        ESP_LOGI(TAG, "using RTC-memory offset %ld", (long)*offset);
+    int64_t sum = 0;
+    for (int i = 0; i < times; i++) {
+        int32_t v;
+        if (!read_once(&v)) return false;
+        sum += v;
     }
-
-    vTaskDelay(pdMS_TO_TICKS(500));         /* let the HX711 settle after power-up */
-    int32_t raw;
-    bool ok = hx711_read_average(5, &raw);
-    hx711_power_down();
-    if (!ok) {
-        ESP_LOGW(TAG, "HX711 not ready");
-        return false;
-    }
-    *grams = (raw - *offset) / CAL_FACTOR;
-    ESP_LOGI(TAG, "weight %.2f g", *grams);
+    *avg = (int32_t)(sum / times);
     return true;
+}
+
+void hx711_power_down(void)
+{
+    gpio_set_level(SCK, 0);
+    gpio_set_level(SCK, 1);
+    esp_rom_delay_us(80);
 }
