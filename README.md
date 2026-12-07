@@ -60,7 +60,7 @@ sensors ──► SD card (permanent archive) ──► SD transmit queue ──
 
 - **Permanent archive:** every reading stays on the card, in `/LoadCell/data.csv`, `/SHT45/data.csv` and `/Audio/*.wav`.
 - **Transmit queue:** rows and clips waiting to go out, in `/Transmit/`.
-- **Google Drive:** each file is POSTed over HTTPS to a small Google Apps Script web app (`tools/drive_upload.gs`). The script stores it under `Sentinel Node/csv/` and `Sentinel Node/audio/` in your Drive. Files are delivered one at a time, and each one leaves the queue only after the script confirms it.
+- **Google Drive:** each file is POSTed over HTTPS to a small Google Apps Script web app (`drive_upload.gs`). The script stores it under `Sentinel Node/csv/` and `Sentinel Node/audio/` in your Drive. Files are delivered one at a time, and each one leaves the queue only after the script confirms it.
 - **Email (optional):** queued files are sent as attachments over SMTP with implicit TLS (for example Gmail on port 465 with an app password). Status alerts (night, wake-up, low battery) are emails too, and you can turn them off.
 
 At most *N* clips go per cycle (10 by default). The rest wait for the next cycle.
@@ -81,7 +81,7 @@ Secrets never belong in source files. They live in `secrets.defaults` or in your
 
 ### Google Drive setup (about 5 minutes)
 
-1. Open <https://script.google.com>, create a new project and paste in `tools/drive_upload.gs`.
+1. Open <https://script.google.com>, create a new project and paste in `drive_upload.gs`.
 2. Set `TOKEN` in the script to a long random string, then put the same string in `CONFIG_SN_DRIVE_TOKEN`.
 3. Choose **Deploy → New deployment → Web app**, with *Execute as: Me* and *Who has access: Anyone*. Authorize it when asked.
 4. Copy the web app URL (it ends in `/exec`) into `CONFIG_SN_DRIVE_URL`.
@@ -126,7 +126,7 @@ The sunrise and sunset table in `main/scheduler.c` is set for the original deplo
 | `main/storage.c` | SD card, CSV logs, persistent counters |
 | `main/scheduler.c` | Day/night window |
 | `main/net.c` | WiFi |
-| `main/drive.c`, `tools/drive_upload.gs` | Google Drive upload |
+| `main/drive.c`, `drive_upload.gs` | Google Drive upload |
 | `main/mailer.c` | Minimal SMTP client with attachments |
 | `main/report.c` | Upload policy and status alerts |
 
