@@ -102,7 +102,7 @@ Secrets never belong in source files. They live in `secrets.defaults` or in your
 | Night sleep | on |
 | Time zone, NTP server | `IST-5:30`, `in.pool.ntp.org` |
 
-The sunrise and sunset table in `main/scheduler.c` is set for the original deployment site. Replace it with values for your location.
+The sunrise and sunset table in `src/scheduler.c` is set for the original deployment site. Replace it with values for your location.
 
 ## SD card layout
 
@@ -117,18 +117,19 @@ The sunrise and sunset table in `main/scheduler.c` is set for the original deplo
 
 | File | Role |
 |---|---|
-| `main/app_main.c` | The wake → measure → sleep cycle |
-| `main/power.c` | Peripheral rail and deep sleep |
-| `main/clock.c`, `ds3231.c` | Time source selection, RTC driver, NTP |
-| `main/sht4x.c`, `max17043.c`, `i2c_bus.c` | I²C sensors |
-| `main/hx711.c`, `loadcell.c` | Load cell ADC, tare and calibration |
-| `main/audio.c` | I²S microphone and WAV writer |
-| `main/storage.c` | SD card, CSV logs, persistent counters |
-| `main/scheduler.c` | Day/night window |
-| `main/net.c` | WiFi |
-| `main/drive.c`, `drive_upload.gs` | Google Drive upload |
-| `main/mailer.c` | Minimal SMTP client with attachments |
-| `main/report.c` | Upload policy and status alerts |
+| `main/app_main.c` | Entry point: the wake → measure → sleep cycle |
+| `main/Kconfig.projbuild` | All `menuconfig` options |
+| `src/power.c` | Peripheral rail and deep sleep |
+| `src/clock.c`, `ds3231.c` | Time source selection, RTC driver, NTP |
+| `src/sht4x.c`, `max17043.c`, `i2c_bus.c` | I²C sensors |
+| `src/hx711.c`, `loadcell.c` | Load cell ADC, tare and calibration |
+| `src/audio.c` | I²S microphone and WAV writer |
+| `src/storage.c` | SD card, CSV logs, persistent counters |
+| `src/scheduler.c` | Day/night window |
+| `src/net.c` | WiFi |
+| `src/drive.c`, `drive_upload.gs` | Google Drive upload |
+| `src/mailer.c` | Minimal SMTP client with attachments |
+| `src/report.c` | Upload policy and status alerts |
 
 ## License
 
