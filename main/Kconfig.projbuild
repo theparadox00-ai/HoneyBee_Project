@@ -1,0 +1,165 @@
+menu "Sentinel Node"
+
+    menu "WiFi"
+        config SN_WIFI_SSID
+            string "WiFi SSID"
+            default ""
+        config SN_WIFI_PASSWORD
+            string "WiFi password"
+            default ""
+        config SN_WIFI_TIMEOUT_MS
+            int "Connect timeout (ms)"
+            default 25000
+    endmenu
+
+    menu "Time"
+        config SN_NTP_SERVER
+            string "NTP server"
+            default "in.pool.ntp.org"
+        config SN_TZ
+            string "POSIX time zone"
+            default "IST-5:30"
+            help
+                Local time zone in POSIX TZ format. The DS3231 keeps local time.
+                Examples: "IST-5:30" (India), "UTC0", "CET-1CEST,M3.5.0,M10.5.0/3".
+    endmenu
+
+    menu "Data upload"
+        config SN_UPLOAD_DRIVE
+            bool "Upload data to Google Drive (Apps Script web app)"
+            default y
+        config SN_DRIVE_URL
+            string "Apps Script web app URL"
+            depends on SN_UPLOAD_DRIVE
+            default ""
+            help
+                The /exec URL you get after deploying tools/drive_upload.gs
+                as a web app.
+        config SN_DRIVE_TOKEN
+            string "Shared upload token"
+            depends on SN_UPLOAD_DRIVE
+            default ""
+            help
+                Must match TOKEN in the Apps Script. Use a long random string.
+        config SN_UPLOAD_EMAIL
+            bool "Also email the data as attachments"
+            default n
+        config SN_MAX_WAV_PER_UPLOAD
+            int "Max WAV files per upload cycle"
+            range 1 50
+            default 10
+            help
+                Files beyond this stay on the SD card and go in the next cycle.
+    endmenu
+
+    menu "Email (SMTP)"
+        config SN_ALERT_EMAIL
+            bool "Send status emails (night sleep, wake-up, low battery)"
+            default y
+        config SN_SMTP_HOST
+            string "SMTP host"
+            default "smtp.gmail.com"
+        config SN_SMTP_PORT
+            int "SMTP port (implicit TLS)"
+            default 465
+        config SN_SMTP_USER
+            string "Sender address / login"
+            default ""
+        config SN_SMTP_PASSWORD
+            string "SMTP password (Gmail app password)"
+            default ""
+        config SN_MAIL_RECIPIENT
+            string "Recipient address"
+            default ""
+    endmenu
+
+    menu "Schedule"
+        config SN_SLEEP_SEC
+            int "Deep sleep between cycles (s)"
+            default 30
+        config SN_RETRY_SLEEP_SEC
+            int "Sleep before retrying after a fault (s)"
+            default 600
+            help
+                Used when the clock cannot be set or the SD card is missing.
+        comment "With a 30 s sleep: weight ~1 min, climate ~15 min, upload ~3 h"
+        config SN_AUDIO_INTERVAL
+            int "Record audio every N boots"
+            range 1 100000
+            default 1
+        config SN_LC_INTERVAL
+            int "Read load cell every N boots"
+            range 1 100000
+            default 2
+        config SN_SHT_INTERVAL
+            int "Read temperature/humidity every N boots"
+            range 1 100000
+            default 30
+        config SN_UPLOAD_INTERVAL
+            int "Upload data every N boots"
+            range 1 100000
+            default 360
+        config SN_NIGHT_SLEEP
+            bool "Sleep from sunset to sunrise"
+            default y
+    endmenu
+
+    menu "Sensors"
+        config SN_RECORD_SEC
+            int "Audio clip length (s)"
+            range 1 60
+            default 10
+        config SN_AUDIO_GAIN
+            int "Digital audio gain"
+            range 1 16
+            default 5
+        config SN_LC_CALIBRATION_X1000
+            int "Load cell calibration factor x1000"
+            default 260030
+            help
+                HX711 counts per gram, multiplied by 1000 (260.03 -> 260030).
+        config SN_LOW_BATT_MV
+            int "Low battery shutdown threshold (mV)"
+            default 3600
+    endmenu
+
+    menu "Pins"
+        config SN_PIN_I2C_SDA
+            int "I2C SDA"
+            default 1
+        config SN_PIN_I2C_SCL
+            int "I2C SCL"
+            default 2
+        config SN_PIN_SD_CS
+            int "SD CS"
+            default 13
+        config SN_PIN_SD_SCK
+            int "SD SCK"
+            default 17
+        config SN_PIN_SD_MISO
+            int "SD MISO"
+            default 16
+        config SN_PIN_SD_MOSI
+            int "SD MOSI"
+            default 15
+        config SN_PIN_HX711_DOUT
+            int "HX711 DOUT"
+            default 3
+        config SN_PIN_HX711_SCK
+            int "HX711 SCK"
+            default 38
+        config SN_PIN_PERIPH_POWER
+            int "Peripheral power MOSFET"
+            default 21
+        config SN_PIN_I2S_BCLK
+            int "I2S BCLK"
+            default 4
+        config SN_PIN_I2S_WS
+            int "I2S WS"
+            default 5
+        config SN_PIN_I2S_DIN
+            int "I2S DIN"
+            default 6
+    endmenu
+
+endmenu
