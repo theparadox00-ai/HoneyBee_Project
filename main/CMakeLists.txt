@@ -1,8 +1,9 @@
+# Application entry point lives in main/, all modules live in ../src/
+file(GLOB SN_SOURCES "${CMAKE_CURRENT_LIST_DIR}/*.c" "${CMAKE_CURRENT_LIST_DIR}/../src/*.c")
+
 idf_component_register(
-    SRCS "app_main.c" "power.c" "i2c_bus.c" "sht4x.c" "ds3231.c" "max17043.c"
-         "hx711.c" "loadcell.c" "storage.c" "audio.c" "clock.c" "net.c"
-         "mailer.c" "drive.c" "report.c" "scheduler.c"
-    INCLUDE_DIRS "."
+    SRCS ${SN_SOURCES}
+    INCLUDE_DIRS "." "../src"
     PRIV_REQUIRES esp_driver_gpio esp_driver_i2c esp_driver_i2s esp_driver_sdspi
                   esp_driver_spi fatfs sdmmc vfs esp_wifi esp_netif esp_event nvs_flash
                   esp-tls esp_http_client mbedtls esp_timer
