@@ -1,21 +1,117 @@
-# Beehive Monitoring System
+# Sentinel Node
 
-A low-power ESP32 data logger for remote honeybee hive monitoring. The node wakes on a timer, samples its sensors, writes everything to an SD card, periodically emails the accumulated data over WiFi, and sleeps through the night. Because it spends almost all of its time in deep sleep, the application runs once per wake rather than continuously every boot is a fresh start, not a continuation.
+**A low-power multi-sensor environmental logger for long unattended deployments**
 
-Sensing is split across four devices. An SHT45 measures in-hive temperature and humidity, the parameters a healthy colony thermoregulates most tightly. A load cell measures total hive weight. An ICS43434 I2S MEMS microphone records the colony's acoustic signature. A MAX17043 fuel gauge reports battery state of charge and terminal voltage, serving both as node health telemetry and as a safety interlock. Timestamps and scheduling come from a battery-backed DS3231 real-time clock.
+## Abstract
 
-A boot begins by powering the peripheral rail, then initialising the real-time clock and running a sanity check on it as an extra safeguard before any logging happens. The check catches a clock that has lost its time and would otherwise stamp records with a meaningless date; if it fails, the node sleeps and retries on the next wake instead of writing anything. The fuel gauge is read next; a missing gauge is tolerated and simply reports unavailable, but a pack voltage at or below 3.600 V triggers a low-battery email and permanent sleep rather than discharging the cell into damage. The SD card is mounted third, and a mount failure also routes to permanent sleep, but only after the card has been powered down cleanly.
+Sentinel Node is a battery-powered field logger built on the ESP32-S3 and written in native ESP-IDF. It wakes on a timer, samples a set of complementary sensors (air temperature and relative humidity, load or mass, ambient acoustics and its own battery state), stamps every record against a battery-backed real-time clock, and writes it to a local SD card. On a configurable schedule it joins WiFi and pushes the queued data to Google Drive, with optional email delivery and status alerts. Between cycles the microcontroller is in deep sleep and the sensor power rail is physically switched off. The node also sleeps from sunset to sunrise. The design favours data integrity over availability. Every record is written locally before any transmission is attempted, nothing is deleted until its delivery is confirmed, and faults that would produce misleading data (a lost clock, a missing card) lead to a timed retry instead of silent bad logging. In a field trial of the original firmware, one 2000 mAh cell powered a full day of operation at an aggressive duty cycle: a weight sample every minute, climate every fifteen minutes, a ten-second audio clip every thirty seconds and an upload every three hours.
 
-Power management is dominated by the SD card, which draws current continuously even when the bus is idle and will flatten a battery far faster than the sleeping microcontroller ever would. It is therefore switched off entirely between cycles using an N-channel MOSFET as a low-side switch on its ground path. The gate is driven high at boot to power the card for the awake period. At the end of the cycle the shutdown is deliberately ordered: the card is unmounted and flushed first, then the rail is cut, then chip select is pulled low so the card cannot be back-powered parasitically through its I/O pins. Ordering matters, because cutting power mid-write corrupts the filesystem and in the worst case destroys the card's controller. The same sequence runs on the failure path, so a card that fails to mount is never left powered.
+## Sensing
 
-Scheduling works on two independent layers. The first is a day/night window, derived from a compact table of sunrise and sunset times for the first of each month and linearly interpolated by day-of-month to approximate the daily solar window without any astronomical maths at runtime. If the current time falls outside that window the node computes the seconds remaining until sunrise, sends a notification, sleeps through, and on waking sends a good-morning email before resuming — bees are not active at night, so there is nothing worth spending battery on.
+| Quantity | Device | Interface |
+|---|---|---|
+| Temperature, relative humidity | Sensirion SHT45 | I²C (0x44) |
+| Load / mass | Strain-gauge load cell + HX711 24-bit ADC | 2-wire GPIO |
+| Ambient sound | TDK ICS43434 MEMS microphone, 16 kHz / 24-bit | I²S |
+| Battery state of charge and voltage | Maxim MAX17043 fuel gauge | I²C (0x36) |
+| Timekeeping | Maxim DS3231 TCXO real-time clock | I²C (0x68) |
+| Storage | microSD (FAT32) | SPI |
 
-The second layer governs how often individual measurements run. Each is wrapped in a small task behind a common interface with two responsibilities: deciding whether it is due on the current boot, and doing the work. Due-ness is a simple modulo test against a persistent boot counter, which therefore acts as a modular clock and removes any need for separate timers. An expensive audio recording or WiFi upload can run once every several dozen boots while a temperature reading runs on nearly all of them. Logging frequency is changed entirely in the config file, where a base sleep duration sets the fundamental tick and each task interval sets how many ticks pass between runs; no task logic changes, and adding a new sensor means adding a task and one entry to the task list.
+Reference board: DFRobot FireBeetle 2 ESP32-S3. You can change every pin in `menuconfig`.
 
-The tasks reflect this structure. Audio brings the microphone up and tears it down around each recording so it draws nothing in between, writing to both the permanent archive and the transmit folder only on boots where an upload is also due. The load cell initialises, reads, writes, and immediately sleeps its amplifier. Temperature and humidity readings are validated against a sentinel value and the write is skipped rather than logging a failed sample. The upload task associates with a bounded 25-second timeout, resynchronises the clock, sends the accumulated data with the current battery state attached, and clears the transmit folder only if the send succeeded a failure keeps the files for the next cycle, so an unreliable network never costs data, and the radio is fully shut down afterwards.
+## Operating cycle
 
-Two pieces of state have to survive across boots, and both use the same two-tier approach. The boot counter and the load cell tare offset are held in the microcontroller's RTC memory, which survives deep sleep, and mirrored to the SD card, which survives a full power loss. On a cold start the SD copies are read back and sanity-checked, so a missing or implausible value resets cleanly instead of corrupting the schedule or the weight readings. Boot zero is handled as a special case: only the load cell runs, purely to establish a tare, and its reading is deliberately discarded so that the first untared measurement never enters the dataset.
+Each wake-up is a complete, stateless run that ends in deep sleep:
 
-Failure handling throughout distinguishes between problems that cost a capability and problems that would corrupt the dataset. A missing fuel gauge, an invalid sensor read or a failed email each disable one function and let the rest of the cycle complete. An invalid clock, a failed SD mount, or a critical battery instead route the node to permanent sleep, because logging misdated or unwritable data or damaging the cell is worse than not logging at all.
+1. **Power up.** Switch on the peripheral rail through a MOSFET.
+2. **Battery.** Read the fuel gauge first. At or below the threshold (3.60 V by default) the node sends one alert and shuts down until reset, so the cell is not drained into damage.
+3. **Time.** Load a trusted time from the DS3231, checking both date sanity and the oscillator-stop flag. If the RTC is absent, fall back to the ESP32's own clock, which keeps running through deep sleep. If neither is valid, sync over NTP. If that also fails, sleep and retry later instead of writing undated records.
+4. **Storage.** Mount the SD card. If it fails, sleep and retry later.
+5. **Day/night window.** Interpolate sunrise and sunset from a monthly table. At night the node sends a notice and sleeps straight through to sunrise, and it sends a good-morning notice when it wakes.
+6. **Scheduled tasks.** A persistent boot counter acts as a modular clock: each task runs every *N* boots.
+   - *Audio:* record a WAV clip into the archive, and also queue a copy for upload on upload boots.
+   - *Load:* read the HX711 against a stored tare offset. The first boot only tares.
+   - *Climate:* read the SHT45 at high precision, CRC-checked.
+   - *Upload:* join WiFi, resync the RTC over NTP, push the queued files, then turn the radio off.
+7. **Sleep.** Advance the counter, unmount the card, cut the rail and hold it off through deep sleep.
 
-The system has been deployed in the field and validated under continuous operation. In that deployment the load cell was sampled once a minute, temperature and humidity every fifteen minutes, a ten-second audio clip was recorded every thirty seconds, and the accumulated data was uploaded over WiFi every three hours. Running at those rates, the node operated for a full day on a single 2000 mAh cell a demanding duty cycle for that capacity, given that audio capture and radio transmission are by far the most expensive operations in the system, and one that confirms the value of aggressively power gating the SD card and shutting down each peripheral immediately after use.
+The boot counter and tare offset live in RTC memory, which survives deep sleep, and are mirrored to the SD card, which survives power loss.
+
+## Data path
+
+```
+sensors ──► SD card (permanent archive) ──► SD transmit queue ──► Google Drive  (default)
+                                                              └─► email          (optional)
+```
+
+- **Permanent archive:** every reading stays on the card, in `/LoadCell/data.csv`, `/SHT45/data.csv` and `/Audio/*.wav`.
+- **Transmit queue:** rows and clips waiting to go out, in `/Transmit/`.
+- **Google Drive:** each file is POSTed over HTTPS to a small Google Apps Script web app (`tools/drive_upload.gs`). The script stores it under `Sentinel Node/csv/` and `Sentinel Node/audio/` in your Drive. Files are delivered one at a time, and each one leaves the queue only after the script confirms it.
+- **Email (optional):** queued files are sent as attachments over SMTP with implicit TLS (for example Gmail on port 465 with an app password). Status alerts (night, wake-up, low battery) are emails too, and you can turn them off.
+
+At most *N* clips go per cycle (10 by default). The rest wait for the next cycle.
+
+## Getting started
+
+Requires **ESP-IDF v5.5** (tested with v5.5.6).
+
+```bash
+git clone <this repo> && cd sentinel-node
+cp secrets.defaults.example secrets.defaults   # gitignored: fill in WiFi, Drive, SMTP
+idf.py set-target esp32s3
+idf.py menuconfig        # optional: "Sentinel Node" menu for schedule, pins, upload method
+idf.py build flash monitor
+```
+
+Secrets never belong in source files. They live in `secrets.defaults` or in your local `sdkconfig`, and both are gitignored. If you change `secrets.defaults` after the first build, delete `sdkconfig` and rebuild, or edit the values in `menuconfig`.
+
+### Google Drive setup (about 5 minutes)
+
+1. Open <https://script.google.com>, create a new project and paste in `tools/drive_upload.gs`.
+2. Set `TOKEN` in the script to a long random string, then put the same string in `CONFIG_SN_DRIVE_TOKEN`.
+3. Choose **Deploy → New deployment → Web app**, with *Execute as: Me* and *Who has access: Anyone*. Authorize it when asked.
+4. Copy the web app URL (it ends in `/exec`) into `CONFIG_SN_DRIVE_URL`.
+5. Open the URL in a browser. It should answer `{"ok":true,...}`.
+
+*Anyone* only means the node can call the URL without a Google sign-in. Files are written to your own Drive, and the script rejects any request without the right token. After you edit the script, redeploy it as a **new version** of the same deployment so the URL stays the same.
+
+### Key settings (`menuconfig → Sentinel Node`)
+
+| Setting | Default |
+|---|---|
+| Sleep between cycles | 30 s |
+| Audio / load / climate / upload interval | every 1 / 2 / 30 / 360 boots |
+| Audio clip length, gain | 10 s, ×5 |
+| Retry delay after a clock or SD fault | 600 s |
+| Low-battery cut-off | 3600 mV |
+| Upload to Drive / email data / status emails | on / off / on |
+| Night sleep | on |
+| Time zone, NTP server | `IST-5:30`, `in.pool.ntp.org` |
+
+The sunrise and sunset table in `main/scheduler.c` is set for the original deployment site. Replace it with values for your location.
+
+## SD card layout
+
+```
+/LoadCell/data.csv        /LoadCell/offset.txt     /SHT45/data.csv
+/Audio/YYYYMMDD_HHMMSS.wav
+/Transmit/lc_tx.csv       /Transmit/sht_tx.csv     /Transmit/Audio/*.wav
+/BootCount/count.txt      /BootCount/night_flag.txt
+```
+
+## Source layout
+
+| File | Role |
+|---|---|
+| `main/app_main.c` | The wake → measure → sleep cycle |
+| `main/power.c` | Peripheral rail and deep sleep |
+| `main/clock.c`, `ds3231.c` | Time source selection, RTC driver, NTP |
+| `main/sht4x.c`, `max17043.c`, `i2c_bus.c` | I²C sensors |
+| `main/hx711.c`, `loadcell.c` | Load cell ADC, tare and calibration |
+| `main/audio.c` | I²S microphone and WAV writer |
+| `main/storage.c` | SD card, CSV logs, persistent counters |
+| `main/scheduler.c` | Day/night window |
+| `main/net.c` | WiFi |
+| `main/drive.c`, `tools/drive_upload.gs` | Google Drive upload |
+| `main/mailer.c` | Minimal SMTP client with attachments |
+| `main/report.c` | Upload policy and status alerts |
