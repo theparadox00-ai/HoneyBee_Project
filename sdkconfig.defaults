@@ -1,0 +1,20 @@
+# Target: DFRobot FireBeetle 2 ESP32-S3 (or any ESP32-S3 board)
+CONFIG_IDF_TARGET="esp32s3"
+
+# FAT long file names (WAV names like 20261206_101530.wav)
+CONFIG_FATFS_LFN_HEAP=y
+CONFIG_FATFS_MAX_LFN=255
+
+# TLS: verify Gmail and Google servers with the built-in CA bundle
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+
+# Larger main task stack: TLS + file streaming
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
+
+# 4 MB layout fits any ESP32-S3 module with 4 MB flash or more
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# Console at 115200 on USB serial/JTAG
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
