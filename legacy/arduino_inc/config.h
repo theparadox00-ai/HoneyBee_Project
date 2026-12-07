@@ -37,15 +37,15 @@
 #define SLEEP_DURATION      30   // seconds between wakeups (daytime cycle)
 
 // ── WiFi Credentials ─────────────────────────────────────────────────────────
-#define WIFI_SSID  "vivo Y16"
-#define WIFI_PASS  "0987654321"
+#define WIFI_SSID  "REMOVED"
+#define WIFI_PASS  "REMOVED"
 
 // ── Email Credentials ────────────────────────────────────────────────────────
 #define SMTP_HOST        "smtp.gmail.com"
 #define SMTP_PORT        465
-#define AUTHOR_EMAIL     "suryadiya04@gmail.com"
-#define AUTHOR_PASSWORD  "vurw zeod fbkm xkvn"
-#define RECIPIENT_EMAIL  "suryadiya04@gmail.com"
+#define AUTHOR_EMAIL     "REMOVED"
+#define AUTHOR_PASSWORD  "REMOVED"
+#define RECIPIENT_EMAIL  "REMOVED"
 
 // ── Task Schedule (every N boots) ────────────────────────────────────────────
 #define LC_INTERVAL      1    // load cell every 2 boots
