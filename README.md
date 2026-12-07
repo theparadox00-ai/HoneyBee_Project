@@ -115,9 +115,19 @@ The sunrise and sunset table in `src/scheduler.c` is set for the original deploy
 
 ## Source layout
 
+```
+main/    CMakeLists.txt, Kconfig.projbuild   (ESP-IDF component glue only)
+src/     all .c files
+inc/     all .h files
+legacy/  old Arduino headers, kept for reference, not built
+```
+
+To add a module, put `foo.c` in `src/` and `foo.h` in `inc/`, then `#include "foo.h"` where you need it. No CMake edits are needed.
+
+
 | File | Role |
 |---|---|
-| `main/app_main.c` | Entry point: the wake → measure → sleep cycle |
+| `src/app_main.c` | Entry point: the wake → measure → sleep cycle |
 | `main/Kconfig.projbuild` | All `menuconfig` options |
 | `src/power.c` | Peripheral rail and deep sleep |
 | `src/clock.c`, `ds3231.c` | Time source selection, RTC driver, NTP |
