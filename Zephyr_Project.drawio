@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net">
   <diagram name="Page-1" id="lHkaMZzYrSkVRInDRbiy">
-    <mxGraphModel dx="1022" dy="564" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+    <mxGraphModel dx="724" dy="564" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -11,7 +11,7 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="oylToakfjZtnxiVM6Juw-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Zephr RTOS" vertex="1">
-          <mxGeometry height="50" width="112.5" x="327.5" y="100" as="geometry" />
+          <mxGeometry height="50" width="112.5" x="327.5" y="130" as="geometry" />
         </mxCell>
         <mxCell id="oylToakfjZtnxiVM6Juw-29" edge="1" parent="1" source="oylToakfjZtnxiVM6Juw-2" style="edgeStyle=orthogonalEdgeStyle;curved=1;rounded=0;curveGeometry=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="oylToakfjZtnxiVM6Juw-3">
           <mxGeometry relative="1" as="geometry" />
@@ -23,8 +23,8 @@
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="545" y="280" />
-              <mxPoint x="545" y="80" />
-              <mxPoint x="226.3" y="80" />
+              <mxPoint x="545" y="90" />
+              <mxPoint x="226.3" y="90" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -88,8 +88,8 @@
         <mxCell id="oylToakfjZtnxiVM6Juw-33" parent="1" style="shape=process;whiteSpace=wrap;html=1;backgroundOutline=1;" value="Subsys" vertex="1">
           <mxGeometry height="20" width="70" x="155" y="330" as="geometry" />
         </mxCell>
-        <mxCell id="6MDE4OgQN9iwAp7KGA7h-1" parent="1" style="whiteSpace=wrap;html=1;" value="i" vertex="1">
-          <mxGeometry height="410" width="520" x="140" y="620" as="geometry" />
+        <mxCell id="6MDE4OgQN9iwAp7KGA7h-1" parent="1" style="whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="360" width="485" x="155" y="650" as="geometry" />
         </mxCell>
         <mxCell id="6MDE4OgQN9iwAp7KGA7h-26" edge="1" parent="1" source="6MDE4OgQN9iwAp7KGA7h-2" style="edgeStyle=orthogonalEdgeStyle;curved=1;rounded=0;curveGeometry=1;orthogonalLoop=1;jettySize=auto;html=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;defaultLabelBackgroundColor=page;labelPadding=0 4;" target="6MDE4OgQN9iwAp7KGA7h-4">
           <mxGeometry relative="1" as="geometry" />
